@@ -8,7 +8,7 @@
   "bin": { "strict-fuzz": "src/cli.mjs" },
   "scripts": {
     "fuzz": "node src/cli.mjs",
-    "test": "node --test test/"
+    "test": "node --test \"test/**/*.test.mjs\""
   },
   "engines": { "node": ">=22" },
   "dependencies": {
