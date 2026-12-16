@@ -1,0 +1,58 @@
+# strict-fuzz
+
+Property-based fuzzing for strict-mode tool calling.
+
+OpenAI's strict structured outputs can't express optional fields. SDKs work around this by making every optional parameter required and nullable, then dropping the model's `null` placeholders before the tool runs. The [Composio](https://github.com/ComposioHQ/composio) SDK does this with `toStrictJsonSchema` and `omitNullToolArguments`.
+
+The round trip has one invariant:
+
+> For every output the strict schema accepts, the arguments that reach the tool must satisfy the tool's own schema.
+
+strict-fuzz generates tool schemas shaped like real tool inputs (nested objects, optional fields, unions of object shapes, arrays, `$ref`, OpenAPI `nullable`), samples model outputs the strict schema accepts, runs the cleanup, and checks the result against the original schema. On a failure, fast-check shrinks it to a smaller case.
+
+## Results
+
+2,000 generated tool schemas, seed 1:
+
+| SDK | Schemas where invalid arguments reach the tool |
+| --- | --- |
+| `@composio/core` 0.35.0 (npm) | 96 (4.8%) |
+| with the fix ([branch](#the-fix)) | 3 (0.1%) |
+
+Smallest failure on 0.35.0 after shrinking:
+
+```text
+tool schema   a: anyOf [ { a: { a: string, b: null, required [b] } }, string ]
+model output  {"a":{"a":{"a":null,"b":null}}}
+tool gets     {"a":{"a":{"a":null,"b":null}}}   <- a.a.a must be a string or absent
+```
+
+The causes, all in union branch selection, and the same in the Python SDK:
+
+1. A branch that doesn't declare a property was treated as accepting any value for it, even when the branch is closed.
+2. When nothing matched as sent, every `null` was removed before retrying, including a `null` that a required field accepts. Then no branch matched, and the placeholders stayed.
+3. The Python SDK ignored OpenAPI `nullable` when it picked a branch.
+
+The remaining 0.1% come from combining two branches' readings property by property. A full fix means choosing a single branch's reading.
+
+## Run it
+
+```sh
+npm install
+npm run fuzz                      # against @composio/core from npm
+node src/cli.mjs --runs 5000 --seed 7
+node src/cli.mjs --sdk ../composio/ts/packages/core/dist/index.mjs   # a local build
+node src/cli.mjs --oneOf          # also generate oneOf (strict mode loosens it to anyOf)
+```
+
+The exit code is 1 when it finds a failure, so it can run in CI.
+
+## How it works
+
+- `src/schemas.mjs`: fast-check generators for tool parameter schemas.
+- `src/oracle.mjs`: the strict schema is checked with Ajv (draft 2020-12), the tool schema with `@cfworker/json-schema`, and `sampleStrict` draws model outputs from a strict schema.
+- `src/cli.mjs`: a survey (failure rate), then a shrinking run (smallest failure).
+
+## The fix
+
+A patch for both SDKs, with regression tests that fail before and pass after, is on the `fix/strict-null-omission-union-branches` branch of my Composio fork.
