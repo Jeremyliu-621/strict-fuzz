@@ -29,6 +29,15 @@ model output  {"a":{"a":{"a":null,"b":null}}}
 after cleanup {"a":{"a":{"a":null,"b":null}}}   <- a.a.a must be a string or absent
 ```
 
+End to end with the real Vercel provider (`examples/vercel-provider.mjs`):
+
+```text
+@composio/core 0.35.0   tool call rejected: Property "target" does not match schema.
+with the fix            tool ran with {"target":{"id":"x"}}
+```
+
+The model sent `{"target":{"id":"x","note":null}}`, which the strict schema allows.
+
 The causes, all in union branch selection, and the same in the Python SDK:
 
 1. A branch that doesn't declare a property was treated as accepting any value for it, even when the branch is closed.
