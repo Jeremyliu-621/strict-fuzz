@@ -49,11 +49,22 @@ node src/cli.mjs --oneOf          # also generate oneOf (strict mode loosens it 
 
 The exit code is 1 when it finds a failure, so it can run in CI.
 
+### Audit real tools
+
+```sh
+node src/audit.mjs --file tools.json                      # [{ slug, inputParameters }]
+COMPOSIO_API_KEY=... node src/audit.mjs --toolkits github,gmail,slack,notion
+```
+
+For each tool it reports whether strict mode applies, whether the schema has a union of object shapes (the risky pattern), and any sampled model output that fails after cleanup. Composio's 7 meta tools (from the docs snapshot) come back clean: none of them has an object union.
+
 ## How it works
 
 - `src/schemas.mjs`: fast-check generators for tool parameter schemas.
 - `src/oracle.mjs`: the strict schema is checked with Ajv (draft 2020-12), the tool schema with `@cfworker/json-schema`, and `sampleStrict` draws model outputs from a strict schema.
+- `src/check.mjs`: the round-trip check itself.
 - `src/cli.mjs`: a survey (failure rate), then a shrinking run (smallest failure).
+- `src/audit.mjs`: the same check on real tool schemas.
 
 ## The fix
 

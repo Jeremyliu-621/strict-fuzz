@@ -13,7 +13,7 @@ import { pathToFileURL } from 'node:url';
 
 import fc from 'fast-check';
 
-import { sampleStrict, strictValidator, toolValidator } from './oracle.mjs';
+import { checkRoundTrip } from './check.mjs';
 import { parameterSchema } from './schemas.mjs';
 
 const { values } = parseArgs({
@@ -29,19 +29,9 @@ const { values } = parseArgs({
 const sdk = values.sdk ? await import(pathToFileURL(values.sdk).href) : await import('@composio/core');
 const { toStrictJsonSchema, omitNullToolArguments } = sdk;
 
-/** Returns a counterexample for one tool schema, or undefined. */
 const check = (schema, samplerSeed) => {
-  const { schema: strict, source, unsupported } = toStrictJsonSchema(schema);
-  if (unsupported.length) return undefined;
-  const modelMayEmit = strictValidator(strict);
-  const toolAccepts = toolValidator(source);
-  for (let i = 0; i < 12; i++) {
-    const output = sampleStrict(strict, samplerSeed + i * 7919);
-    if (!modelMayEmit(output)) continue;
-    const args = omitNullToolArguments(output, source);
-    if (!toolAccepts(args)) return { output, args };
-  }
-  return undefined;
+  const result = checkRoundTrip(sdk, schema, samplerSeed);
+  return result?.unsupported ? undefined : result;
 };
 
 const runs = Number(values.runs);
