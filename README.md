@@ -6,7 +6,9 @@ OpenAI's strict structured outputs can't express optional fields. SDKs work arou
 
 The round trip has one invariant:
 
-> For every output the strict schema accepts, the arguments that reach the tool must satisfy the tool's own schema.
+> For every output the strict schema accepts, the cleaned-up arguments must satisfy the tool's own schema.
+
+When they don't, the provider's source validation rejects the call, so a model that did nothing wrong gets a failed tool call.
 
 strict-fuzz generates tool schemas shaped like real tool inputs (nested objects, optional fields, unions of object shapes, arrays, `$ref`, OpenAPI `nullable`), samples model outputs the strict schema accepts, runs the cleanup, and checks the result against the original schema. On a failure, fast-check shrinks it to a smaller case.
 
@@ -14,7 +16,7 @@ strict-fuzz generates tool schemas shaped like real tool inputs (nested objects,
 
 2,000 generated tool schemas, seed 1:
 
-| SDK | Schemas where invalid arguments reach the tool |
+| SDK | Schemas where a valid model output fails after cleanup |
 | --- | --- |
 | `@composio/core` 0.35.0 (npm) | 96 (4.8%) |
 | with the fix ([branch](#the-fix)) | 3 (0.1%) |
@@ -24,7 +26,7 @@ Smallest failure on 0.35.0 after shrinking:
 ```text
 tool schema   a: anyOf [ { a: { a: string, b: null, required [b] } }, string ]
 model output  {"a":{"a":{"a":null,"b":null}}}
-tool gets     {"a":{"a":{"a":null,"b":null}}}   <- a.a.a must be a string or absent
+after cleanup {"a":{"a":{"a":null,"b":null}}}   <- a.a.a must be a string or absent
 ```
 
 The causes, all in union branch selection, and the same in the Python SDK:

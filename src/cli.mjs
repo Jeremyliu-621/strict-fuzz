@@ -70,12 +70,12 @@ if (result.failed) {
 if (values.json) {
   console.log(JSON.stringify(report, null, 2));
 } else {
-  console.log(`${report.sdk}: ${broken} of ${runs} generated tool schemas let invalid arguments reach the tool (${(report.rate * 100).toFixed(1)}%)`);
+  console.log(`${report.sdk}: ${broken} of ${runs} generated tool schemas fail validation after cleanup (${(report.rate * 100).toFixed(1)}%)`);
   if (report.smallest) {
     console.log('\nSmallest failing case after shrinking:');
     console.log('  tool schema  ', JSON.stringify(report.smallest.schema));
     console.log('  model output ', JSON.stringify(report.smallest.output));
-    console.log('  tool gets    ', JSON.stringify(report.smallest.args));
+    console.log('  after cleanup', JSON.stringify(report.smallest.args));
   }
 }
 process.exitCode = broken ? 1 : 0;
