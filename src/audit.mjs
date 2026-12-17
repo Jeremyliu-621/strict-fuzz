@@ -3,6 +3,8 @@
 //
 //   node src/audit.mjs --file tools.json                 # [{ slug, inputParameters }]
 //   COMPOSIO_API_KEY=... node src/audit.mjs --toolkits github,gmail,slack
+//
+// `format` keywords are ignored: the sampler doesn't generate formatted strings.
 import { readFileSync } from 'node:fs';
 import { parseArgs } from 'node:util';
 import { pathToFileURL } from 'node:url';
@@ -32,10 +34,23 @@ const loadTools = async () => {
   return tools;
 };
 
+// The sampler draws plain strings, so a `format` (date, uri, uuid) failure is
+// the sampler's, not the cleanup's. Drop `format` before checking.
+const withoutFormats = (node) => {
+  if (Array.isArray(node)) return node.map(withoutFormats);
+  if (!node || typeof node !== 'object') return node;
+  const out = {};
+  for (const [key, value] of Object.entries(node)) {
+    if (key === 'format' && typeof value === 'string') continue;
+    out[key] = withoutFormats(value);
+  }
+  return out;
+};
+
 const tools = await loadTools();
 const totals = { tools: tools.length, strictUnsupported: 0, objectUnions: 0, broken: [] };
 for (const tool of tools) {
-  const schema = tool.inputParameters ?? tool.input_parameters ?? { type: 'object', properties: {} };
+  const schema = withoutFormats(tool.inputParameters ?? tool.input_parameters ?? { type: 'object', properties: {} });
   if (hasObjectUnion(schema)) totals.objectUnions++;
   for (let seed = 1; seed <= Number(values.seeds); seed++) {
     const result = checkRoundTrip(sdk, schema, seed * 104729);
