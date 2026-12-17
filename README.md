@@ -19,7 +19,7 @@ strict-fuzz generates tool schemas shaped like real tool inputs (nested objects,
 | SDK | Schemas where a valid model output fails after cleanup |
 | --- | --- |
 | `@composio/core` 0.35.0 (npm) | 96 (4.8%) |
-| with the fix ([branch](#the-fix)) | 3 (0.1%) |
+| with the fix ([see below](#the-fix)) | 3 (0.1%) |
 
 Smallest failure on 0.35.0 after shrinking:
 
@@ -77,4 +77,4 @@ For each tool it reports whether strict mode applies, whether the schema has a u
 
 ## The fix
 
-A patch for both SDKs, with regression tests that fail before and pass after, is on the `fix/strict-null-omission-union-branches` branch of my Composio fork.
+Reported upstream as [ComposioHQ/composio#5881](https://github.com/ComposioHQ/composio/issues/5881). I have a patch for both SDKs, with regression tests that fail before and pass after. The "with the fix" numbers above come from that patch.
